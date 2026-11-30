@@ -61,6 +61,26 @@ Choosing the target: ui_in = f_dco x W / (16 x f_clk x 4). Example: f_dco = 90 M
 
 FLL locks with the count within about 3 percent of 4 x ui_in. At 3.3 V, 27 C the pre-layout estimate is f_dco from 52 MHz (S = 0) to 181 MHz (S = 47), so ui_in from about 20 to 70 can lock at W = 256 and 10 MHz; targets outside the range drive S to 0 or 47 with `locked` = 0. BIST: done = 1, pass = 1, max/min about 3.5, violations 0, byte 0 = 0xE0 on a pass. These are pre-layout estimates; measured values will differ.
 
+### Choosing W and ui_in
+
+Rule: 4 x ui_in (the target count) should land between 100 and 1000 counts. Below 100 the count step of 1 is more than 1 percent of the target; above 1000 the window is longer than needed.
+
+ui_in = f x W / (16 x f_clk x 4), with f_clk = 10 MHz:
+
+| target f_dco | ui_in at W = 256 | ui_in at W = 1024 |
+|---|---|---|
+| 60 MHz | 24 (count 96, just below 100) | 96 (count 384) |
+| 75 MHz | 30 (count 120) | 120 (count 480) |
+| 90 MHz | 36 (count 144) | 144 (count 576) |
+
+Default W = 1024 (`uio_in[3:2]` = 1). Worked example: ui_in = 120 at W = 1024 and 10 MHz clk gives a target count of 480, which is f = 480 x 16 x 10 MHz / 1024 = 75 MHz. Estimate: the routed-capacitance, cap-only simulation puts the 75 MHz point inside the range every chip can reach at all conditions (71.1 to 79.7 MHz, tt, ss and ff), so ui_in = 120 is expected to lock at typical conditions.
+
+W = 4096 at a 10 MHz clk reaches at most ui_in = 255, which is 255 x 16 x 10 x 4 / 4096 = 39.8 MHz; it is meant for slower clocks. W = 16384 is for slower clocks still.
+
+Tuning range: one chip at one condition covers about 3.5x between S = 0 and S = 47, so the BIST max/min count ratio is expected to be about 3.5 (pass limit 2.5). Across process, voltage and temperature the absolute frequency moves by much more than this.
+
+Clock: timing was checked locally only at a 10 MHz clk. At 50 MHz the local check fails at the slow corner by 4.9 ns (indicative, not a CI number). The intended clk is therefore 10 MHz or below.
+
 ### RF and analog limits
 
 The design has no analog pins. The only fast signal leaving the chip is `pre16` (the DCO frequency divided by 16, at most about 19 MHz); the DCO itself (up to about 300 MHz) never leaves the chip.
