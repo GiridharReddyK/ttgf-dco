@@ -6,13 +6,16 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = project.v
+PROJECT_SOURCES = dco.v ctrl.v project.v
 
 ifneq ($(GATES),yes)
 
 # RTL simulation:
 SIM_BUILD				= sim_build/rtl
 VERILOG_SOURCES += $(addprefix $(SRC_DIR)/,$(PROJECT_SOURCES))
+# src/dco.v instantiates library cells. The CI test job has no PDK, so the RTL
+# simulation uses behavioural models with ps delays from the project cell-delay table (see cell_models.v).
+VERILOG_SOURCES += $(PWD)/cell_models.v
 
 else
 
