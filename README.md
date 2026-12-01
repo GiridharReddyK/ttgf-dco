@@ -7,7 +7,7 @@ Tiny Tapeout GF180 tile `tt_um_ttgf_dco` (1x1, digital only). See `docs/info.md`
 ## Reproduction notes
 
 - Local flow: IIC-OSIC-TOOLS image 2026.09 (tag from its `IIC_OSIC_TOOLS_VERSION`), LibreLane 3.1.0.dev3, PDK gf180mcuD revision 1689ac3f, no container engine, with a small local patch for the image's OpenSTA scene API. The patch and wrapper scripts are not part of this folder.
-- CI toolchain (from the template workflows): `TinyTapeout/tt-gds-action@ttgf26c`, LibreLane 3.0.14 and PDK e8daeda7, cocotb 2.1.0, pytest 8.4.2.
+- CI toolchain (from the template workflows): `TinyTapeout/tt-gds-action@ttgf26c`, LibreLane 3.0.14 and PDK version 54435919abffb937387ec956209f9cf5fd2dfbee (as printed in the CI `pdk.json`), cocotb 2.1.0, pytest 8.4.2.
 - Local numbers (area, utilisation, timing) are indicative and are not CI numbers.
 - RTL tests: `cd test && make` (Icarus, cocotb 2.1.0). `test/cell_models.v` holds behavioural models with ps delays for simulation only; it is not in the synthesis file list. The delays of `buf_2` and `dffrnq_1` are assumptions.
 
@@ -20,9 +20,11 @@ Tiny Tapeout GF180 tile `tt_um_ttgf_dco` (1x1, digital only). See `docs/info.md`
 
 - No gate-level simulation of the oscillating DCO. The CI gate-level run is zero-delay (no SDF), so a combinational ring does not oscillate there; FLL and BIST are verified at RTL only.
 - The local flow differs from CI (LibreLane and PDK versions, local patch); area, utilisation and timing numbers here are indicative.
-- Timing was checked locally at a 10 MHz clk only; at 50 MHz it fails at the slow corner by 4.9 ns (indicative). Intended clk is 10 MHz or below.
-- The frequency figures are estimates from cap-only simulation with routed capacitance; they are not measured silicon. Tuning range of one chip roughly 3.5 to 4.5 times (estimate); the estimated common window over three conditions is 58.7 to 79.3 MHz. Absolute frequency varies much more over process, voltage and temperature than the tuning range of one chip.
-- The 22 flops clocked by `pre16` or the divider chain are not timed by the flow's static timing analysis.
+- Timing was checked in CI at a 100 ns clk period (nine corners: worst setup +50.06 ns at max ss, worst hold +0.164 ns at min ff). At 50 MHz a local check fails at the slow corner by 4.9 ns (indicative). Intended clk is 10 MHz or below.
+- The frequency figures are estimates from cap-only simulation with routed capacitance; they are not measured silicon. Tuning range of one chip about 4.4 to 4.6 times in the post-layout estimate (about 3.3 to 3.4 in the earlier local-layout estimate); the estimated common window over three conditions (tt, ss, ff) is 53.9 to 74.7 MHz (tt 30.9 to 138.7, ss 16.4 to 74.7, ff 53.9 to 239.4 MHz). Recommended example: W = 1024, ui_in = 96, 60 MHz (estimate: S about 23 at tt). Absolute frequency varies much more over process, voltage and temperature than the tuning range of one chip.
+- The 22 flops clocked by `pre16` or the divider chain are not timed by the flow's static timing analysis. The count-enable flop g2 is clocked on the falling edge of `pre16` so that the delay cells the flow adds to the `pre16` net cannot cause a hold race; a separate STA with `pre16` defined as a clock on the CI netlist shows hold at least +0.31 ns in every group at tt, ss and ff with a 0.9 / 1.1 derate (estimate, not silicon).
+- The counter wraps at 65535; the count is valid only if f_pre16_max x W / f_clk is below 65535 (W = 16384 needs f_clk above about 3.8 MHz at 15 MHz `pre16`).
+- A glitch on `run` too short for the two-flop synchroniser can stop the DCO for one measurement. FLL lock accuracy is within one speed-code step (the RTL test accepts 4 percent); `locked` can flicker next to a coarse step.
 - KLayout LVS was not done; the flow's Netgen LVS shows 0 errors.
-- 11 max-slew violations (3.14 ns against 3.0 ns) on the reset net of the counter.
-- In the estimate the largest adjacent speed-code step inside the common window is 6.16 percent against a 6 percent criterion (NOT MET, accepted and documented; a few tap-boundary steps are above 6 percent).
+- Max-slew violations in CI (limit 3.0 ns): 11 at nom tt and max tt, 298 nom ss, 251 min ss, 349 max ss (worst 6.21 ns, counter reset net; 17 `pre16`-domain CLK pins at 3.3 to 4.8 ns at the ss corners), none at the ff corners and min tt. One max-cap and one max-fanout violation on `clkbuf_0_clk/Z` at all nine corners.
+- In the estimate the largest adjacent speed-code step inside the common window is 9.52 percent (ff, S = 11 to 12) against a 6 percent criterion (NOT MET, accepted and documented). Two coarse tap boundaries (S = 11 to 12 and 17 to 18) have steps of about 10 to 17 percent, so for some chips and targets the FLL result can be one coarse step from the target. Estimate, cap-only, not measured.
