@@ -12,7 +12,7 @@ Pause rule: the DCO enable is 0 whenever run = 0, rst_n = 0 or ena = 0. Any chan
 
 **FLL (mode 0).** On the run edge S = 24. Each step: measure the count over W, target T = 4 x `ui_in` (read live). count < T raises S by 1, count > T lowers S by 1 (clipped to 0 and 47). `locked` = 1 when the direction reverses between two consecutive measurements, or when |count - T| <= T/32. While locked, S is held and measurement continues; if |count - T| > T/16 the loop unlocks and resumes. `uo_out` = {2'b00, S}. When run goes low the loop aborts, the DCO is off, `locked` = 0 and S stays on `uo_out` until the next run or reset.
 
-**BIST (mode 1).** On the run edge S sweeps 0 to 47, each with the pause rule and window W. The loop records the smallest and largest 16-bit count and the number of violations (count at S+1 below count at S minus 1). `osc_ok` = 1 if every count >= 1. `done` = 1 at the end. `pass` = 1 if `osc_ok`, max >= 2.5 x min (limit assumed; about 3.5 expected) and violations = 0. If run goes low before the end, `done` = 0 and `pass` = 0. Results persist after run goes low until the next run rising edge or reset. `ui_in[2:0]` (live) selects the byte on `uo_out`:
+**BIST (mode 1).** On the run edge S sweeps 0 to 47, each with the pause rule and window W. The loop records the smallest and largest 16-bit count and the number of violations (count at S+1 below count at S minus 1). `osc_ok` = 1 if every count >= 1. `done` = 1 at the end. `pass` = 1 if `osc_ok`, max >= 2.5 x min (limit assumed; roughly 3.5 to 4.5 expected, pre-silicon estimate, cap-only, not measured) and violations = 0. If run goes low before the end, `done` = 0 and `pass` = 0. Results persist after run goes low until the next run rising edge or reset. `ui_in[2:0]` (live) selects the byte on `uo_out`:
 
 | ui_in[2:0] | byte |
 |---|---|
@@ -59,7 +59,7 @@ Choosing the target: ui_in = f_dco x W / (16 x f_clk x 4). Example: f_dco = 90 M
 
 ### Expected results
 
-FLL locks with the count within about 3 percent of 4 x ui_in. At 3.3 V, 27 C the pre-layout estimate is f_dco from 52 MHz (S = 0) to 181 MHz (S = 47), so ui_in from about 20 to 70 can lock at W = 256 and 10 MHz; targets outside the range drive S to 0 or 47 with `locked` = 0. BIST: done = 1, pass = 1, max/min about 3.5, violations 0, byte 0 = 0xE0 on a pass. These are pre-layout estimates; measured values will differ.
+FLL locks with the count within about 3 percent of 4 x ui_in. At 3.3 V, 27 C the estimate (routed capacitance, cap-only, not measured) is f_dco from about 34 MHz (S = 0) to about 146 MHz (S = 47), so ui_in from about 14 to 58 can lock at W = 256 and 10 MHz; targets outside the range drive S to 0 or 47 with `locked` = 0. BIST: done = 1, pass = 1, max/min roughly 3.5 to 4.5, violations 0, byte 0 = 0xE0 on a pass. These are pre-silicon estimates (cap-only, not measured); silicon will differ.
 
 ### Choosing W and ui_in
 
@@ -73,17 +73,27 @@ ui_in = f x W / (16 x f_clk x 4), with f_clk = 10 MHz:
 | 75 MHz | 30 (count 120) | 120 (count 480) |
 | 90 MHz | 36 (count 144) | 144 (count 576) |
 
-Default W = 1024 (`uio_in[3:2]` = 1). Worked example: ui_in = 120 at W = 1024 and 10 MHz clk gives a target count of 480, which is f = 480 x 16 x 10 MHz / 1024 = 75 MHz. Estimate: the routed-capacitance, cap-only simulation puts the 75 MHz point inside the range every chip can reach at all conditions (71.1 to 79.7 MHz, tt, ss and ff), so ui_in = 120 is expected to lock at typical conditions.
+Default W = 1024 (`uio_in[3:2]` = 1). Recommended example: W = 1024 and ui_in = 110 at a 10 MHz clk give a target count of 440 (inside the 100 to 1000 rule), which is f = 440 x 16 x 10 MHz / 1024 = 68.75 MHz. Estimate (routed capacitance, cap-only, not measured): the common window of frequencies that all three conditions (tt 27 C 3.30 V, ss 85 C 2.97 V, ff -40 C 3.63 V) can reach is 58.7 to 79.3 MHz, and 68.75 MHz lies inside it. Silicon may differ.
 
 W = 4096 at a 10 MHz clk reaches at most ui_in = 255, which is 255 x 16 x 10 x 4 / 4096 = 39.8 MHz; it is meant for slower clocks. W = 16384 is for slower clocks still.
 
-Tuning range: one chip at one condition covers about 3.5x between S = 0 and S = 47, so the BIST max/min count ratio is expected to be about 3.5 (pass limit 2.5). Across process, voltage and temperature the absolute frequency moves by much more than this.
+Tuning range: one chip at one condition covers roughly 3.5 to 4.5 times between S = 0 and S = 47 (pre-silicon estimate, cap-only, not measured), so the BIST max/min count ratio is expected to be in that range (pass limit 2.5). Across process, voltage and temperature the absolute frequency moves by much more than this.
+
+Step size: in the estimate, adjacent speed codes differ by about 1 to 3 percent inside a tap (median about 2.5 percent) and by about 5 to 7 percent at tap boundaries; a few boundary steps are slightly above 6 percent (6.1 to 7.3 percent), and one boundary step (S = 11 to 12) is 11 to 13 percent, at 42 to 47 MHz (tt), 22 to 26 MHz (ss) and 72 to 81 MHz (ff). The FLL locks when the count is within plus or minus T/32 of the target, or when the direction reverses between two measurements, so a boundary step can leave the final count a few percent from the target.
 
 Clock: timing was checked locally only at a 10 MHz clk. At 50 MHz the local check fails at the slow corner by 4.9 ns (indicative, not a CI number). The intended clk is therefore 10 MHz or below.
 
 ### RF and analog limits
 
-The design has no analog pins. The only fast signal leaving the chip is `pre16` (the DCO frequency divided by 16, at most about 19 MHz); the DCO itself (up to about 300 MHz) never leaves the chip.
+The design has no analog pins. The only fast signal leaving the chip is `pre16` (the DCO frequency divided by 16, at most about 16 MHz in the estimate); the DCO itself (up to about 250 MHz in the estimate) never leaves the chip.
+
+## Known limitations
+
+- The 22 flops clocked by `pre16` or by the divider chain (the 16 counter flops, the two gate-synchroniser flops, the 4 divider flops) are not timed by the flow's static timing analysis.
+- All frequency numbers are cap-only estimates; none is measured silicon.
+- KLayout LVS was not done. The flow's own Netgen LVS shows 0 errors.
+- The gate-level test covers only the safe cases (reset, idle, `ena` = 0), because the ring needs delays to oscillate and the gate-level run has none.
+- 11 max-slew violations (3.14 ns against the 3.0 ns limit) are reported on the reset net of the counter.
 
 ## External hardware
 
