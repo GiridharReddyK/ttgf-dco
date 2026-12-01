@@ -1,7 +1,7 @@
 # Tiny Tapeout project information
 project:
   title:        "Digitally controlled oscillator with frequency-locked loop and built-in self-test"
-  author:       "IEEE RF IC Design Series student team"
+  author:       "Giridhar Reddy Karnati, Aditya Ubarhande"
   discord:      ""
   description:  "Gate-level ring DCO (48 speed codes) with a frequency-locked loop to a clock-derived target and a built-in self-test sweep"
   language:     "Verilog"

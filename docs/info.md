@@ -1,3 +1,5 @@
+Team: Giridhar Reddy Karnati, Aditya Ubarhande
+
 ## How it works
 
 A ring oscillator built from instantiated GF180 library cells is the digitally controlled oscillator (DCO). It is a `nand2_1` enable gate followed by 98 `inv_1`. Eight feedback taps (at 15, 27, 39, 51, 63, 75, 87 and 99 inverting stages) feed two `mux4_1` and one `mux2_1` (coarse selection). Three fine stages follow, each a `mux2_1` that picks a wire or a chain of 1, 2 or 4 `buf_1` (fine word 0 to 5 is used). The speed code S (0 to 47, 47 fastest) maps to D = 47 - S, tap = D div 6, fine = D mod 6.
@@ -32,7 +34,7 @@ RTL tests (cocotb, Icarus, behavioural cell models with ps delays in `test/cell_
 
 ### Setup
 
-Power 3.3 V as for any Tiny Tapeout board. Clock `clk` at 10 MHz (the value in `info.yaml`). Hold `rst_n` low, then high. `ena` is driven by the board. Connect a logic analyser or counter to `uio[7]` (`pre16`) if wanted.
+Power 3.3 V as for any Tiny Tapeout board. Clock `clk` at 10 MHz (the value in `info.yaml`). Hold `rst_n` low, then high: `rst_n` low resets everything and the DCO is off. `ena` is driven by the board. Connect a logic analyser or counter to `uio[7]` (`pre16`) if wanted.
 
 ### Pin map
 
@@ -40,19 +42,21 @@ Power 3.3 V as for any Tiny Tapeout board. Clock `clk` at 10 MHz (the value in `
 |---|---|
 | ui_in[7:0] | FLL target / 4; in BIST mode bits [2:0] select the readout byte |
 | uo_out[7:0] | FLL: {00, S[5:0]}; BIST: selected byte |
-| uio[0] | mode (0 FLL, 1 BIST), latched on the run edge |
-| uio[1] | run |
-| uio[3:2] | window select (W = 256, 1024, 4096, 16384 clk cycles) |
+| uio[0] | mode (0 FLL, 1 BIST), input, latched on the run edge; the latched mode selects what `uo_out` shows |
+| uio[1] | run (input): rising edge starts, low aborts |
+| uio[3:2] | window select, inputs, latched on the run edge (W = 256, 1024, 4096, 16384 clk cycles) |
 | uio[4] | locked (out) |
 | uio[5] | done (out) |
 | uio[6] | pass (out) |
-| uio[7] | pre16 (out), at most about 19 MHz |
+| uio[7] | pre16 (out), at most about 19 MHz by design (about 16 MHz in the estimate) |
+
+`uio_oe` = 8'b11110000: `uio[3:0]` are inputs and `uio_out[3:0]` = 0; `uio[7:4]` are outputs.
 
 ### Procedure
 
-1. Reset. Set `uio[3:0]` = mode and window, `ui_in` = target, then raise `uio[1]` (run).
-2. FLL: wait until `uio[4]` (locked) is 1, then read S on `uo[5:0]`. Change `ui_in` and watch S follow.
-3. BIST: set `uio[0]` = 1, raise run, wait for `uio[5]` (done), then step `ui_in[2:0]` from 0 to 5 and read `uo_out`.
+1. Reset. With run low (`uio[1]` = 0), set `uio[0]` = mode and `uio[3:2]` = window select, and `ui_in` = target; then raise `uio[1]` (run). Example, FLL with W = 1024 and ui_in = 110: set `uio_in` = 0x04 (mode 0, run 0, window select 1), `ui_in` = 110, then `uio_in` = 0x06 (run 1). For BIST with W = 1024 use 0x05, then 0x07.
+2. FLL: wait until `uio[4]` (locked) is 1, then read S on `uo[5:0]` (`uo[7:6]` = 0). Estimate, not measured: with the example above S is about 26 to 27 at tt, 27 C, 3.30 V (68.75 MHz target). Change `ui_in` and watch S follow.
+3. BIST: set `uio[0]` = 1, raise run, wait for `uio[5]` (done), then step `ui_in[2:0]` from 0 to 5 and read `uo_out` (byte table above; expected byte 0 = 0xE0 on a pass, byte 5 = 0).
 4. Drop run to stop.
 
 Choosing the target: ui_in = f_dco x W / (16 x f_clk x 4). Example: f_dco = 90 MHz, W = 256, f_clk = 10 MHz gives ui_in = 90e6 x 256 / (16 x 10e6 x 4) = 36 (count 144).

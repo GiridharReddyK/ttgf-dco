@@ -1,5 +1,7 @@
 # ttgf-dco: DCO with frequency-locked loop and built-in self-test
 
+Team: Giridhar Reddy Karnati, Aditya Ubarhande
+
 Tiny Tapeout GF180 tile `tt_um_ttgf_dco` (1x1, digital only). See `docs/info.md` for operation and the hardware test plan.
 
 ## Reproduction notes
