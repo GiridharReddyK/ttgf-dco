@@ -85,13 +85,19 @@ module ttgf_fcount (
   always @(posedge pre16 or negedge clr_n) begin
     if (!clr_n) begin
       g1  <= 1'b0;
-      g2  <= 1'b0;
       cnt <= 16'd0;
     end else begin
       g1 <= gate;
-      g2 <= g1;
       if (g2) cnt <= cnt + 16'd1;
     end
+  end
+  // g2 (the count enable) is clocked on the FALLING edge of pre16, so it changes half a period
+  // away from the counting edge. The flow puts delay cells on the pre16 net, so the counter
+  // flops see the rising edge several ns after g2 would; with a rising-edge g2 that breaks hold
+  // from g2 to the counter. Here the skew only has to be below half a pre16 period.
+  always @(negedge pre16 or negedge clr_n) begin
+    if (!clr_n) g2 <= 1'b0;
+    else        g2 <= g1;
   end
   assign active = g2;
 endmodule
