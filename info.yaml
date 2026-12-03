@@ -36,5 +36,5 @@ pinout:
   uio[4]: "locked (output): FLL locked"
   uio[5]: "done (output): BIST finished"
   uio[6]: "pass (output): BIST passed"
-  uio[7]: "pre16 (output): DCO frequency divided by 16, 19 MHz at most"
+  uio[7]: "pre16 (output): DCO / 16, about 15 MHz at most (estimate, fast corner); checked with 10 MHz clk and below"
 yaml_version: 6
