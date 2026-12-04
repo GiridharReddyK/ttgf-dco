@@ -109,7 +109,7 @@ The design has no analog pins. The only fast signal leaving the chip is `pre16` 
 - All frequency numbers are cap-only estimates; none is measured silicon.
 - KLayout LVS was not done. The flow's own Netgen LVS shows 0 errors.
 - The gate-level test covers only the safe cases (reset, idle, `ena` = 0), because the ring needs delays to oscillate and the gate-level run has none.
-- The synthesized controller is not simulated at gate level and there is no RTL-to-netlist equivalence check. LVS shows that the layout equals the netlist, not that the netlist equals the RTL. The gate-level CI test is zero-delay and runs only the gate-level safe checks (reset, idle, `ena` = 0).
+- The CI gate-level test is zero-delay and runs only the gate-level safe checks. A separate zero-delay co-simulation of the RTL against the routed netlist (the ring replaced by a model, inputs driven on the falling clock edge) gave 0 output differences in 4,331,875 cycles, and two deliberate netlist mutants were detected (label: cross-check). It is not a formal equivalence check and it does not cover the ring, the divider, timing or metastability.
 - Max-slew violations (limit 3.0 ns) in the CI run, by corner: 11 at nom tt (3.14 ns) and max tt (3.34 ns), 298 at nom ss (5.84 ns), 251 at min ss (5.53 ns), 349 at max ss (6.21 ns), none at the ff corners and min tt. They are on the counter reset net (`RN` pins, 6.21 ns at max ss), on 17 `CLK` pins of the `pre16` domain (3.3 to 4.8 ns at the ss corners) and on many gate inputs in the `clk` domain. One max-cap (0.244 to 0.262 pF against 0.200) and one max-fanout violation (16 against 10) on `clkbuf_0_clk/Z` occur at all nine corners.
 
 ## External hardware
